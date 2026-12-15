@@ -29,6 +29,7 @@ main{max-width:1180px;margin:0 auto;padding:0 .8rem 3rem}
 .card img,.card .ph,.pic img,.pic .ph{width:100%;height:100%;object-fit:cover;display:block}
 .card .lab{position:absolute;inset:auto 0 0 0;padding:2.4rem .5rem .8rem;text-align:center;color:var(--c-lab,#fff);font-family:var(--f-lab,var(--fh));font-weight:var(--w-lab,700);font-size:var(--s-lab,clamp(1.3rem,4.6vw,2.2rem));text-shadow:0 1px 6px rgba(0,0,0,.55);background:linear-gradient(transparent,rgba(20,30,15,.85))}
 .ph{display:flex;align-items:center;justify-content:center}
+@supports not (aspect-ratio:1/1){.card{height:0;padding-bottom:125%}.card img,.card .ph{position:absolute;top:0;left:0;right:0;bottom:0}}
 .ph svg{width:46%;height:46%;fill:none;stroke:rgba(255,255,255,.88);stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}
 .overlay{position:fixed;inset:0;background:rgba(20,25,15,.6);display:none;align-items:center;justify-content:center;padding:1rem;z-index:20}
 .overlay.on{display:flex}
@@ -251,12 +252,25 @@ function closeCard(){const a=$('#apm');if(a&&a._stop)a._stop();$('#ov').classLis
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeCard()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeCard();$('#pk').classList.remove('on')}});
 
+const RMF=document.getElementById('rmform');
+const RM_PARK='position:absolute;top:0;inset-inline-start:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+let rmTimer;
+function parkRM(){if(RMF&&RMF.parentNode!==document.body){RMF.style.cssText=RM_PARK;document.body.appendChild(RMF)}}
 function renderContact(){
   const k=D.contact;
-  $('#contact').innerHTML=`<div class="page"><a class="back" href="#/cards">→ ${esc(D.labels.back)}</a><h2>${esc(k.title)}</h2><div class="ctxt">${pub(k.text)}</div><div id="rmslot"></div><p class="pnote">בהרשמה את מאשרת את <a href="privacy.html">מדיניות הפרטיות</a>.</p><p class="rmfail hide">הטופס לא נטען. אפשר לרענן את הדף ולנסות שוב.</p></div>`;
-  const f=$('#rmform'),slot=$('#rmslot');
-  f.style.cssText='position:static;width:auto;height:auto;overflow:visible;opacity:1;pointer-events:auto';slot.appendChild(f);
-  setTimeout(()=>{if(!f.children.length||(f.children.length===1&&f.children[0].tagName==='SCRIPT'))$('.rmfail')&&$('.rmfail').classList.remove('hide')},4000);
+  parkRM();clearInterval(rmTimer);
+  $('#contact').innerHTML=`<div class="page"><a class="back" href="#/cards">→ ${esc(D.labels.back)}</a><h2>${esc(k.title)}</h2><div class="ctxt">${pub(k.text)}</div><div id="rmslot"></div><p class="pnote">בהרשמה את מאשרת את <a href="privacy.html">מדיניות הפרטיות</a>.</p><p class="rmfail hide">הטופס לא נטען. <a href=\"\" onclick=\"location.reload();return false\">לחצי כאן לרענון הדף</a></p></div>`;
+  const slot=$('#rmslot');
+  if(!RMF||!slot)return;
+  RMF.style.cssText='position:static;width:auto;height:auto;overflow:visible;opacity:1;pointer-events:auto';slot.appendChild(RMF);
+  const loaded=()=>[...RMF.children].some(c=>c.tagName!=='SCRIPT');
+  const fail=$('.rmfail');let n=0;
+  rmTimer=setInterval(()=>{
+    n++;
+    if(loaded()){fail&&fail.classList.add('hide');clearInterval(rmTimer);try{sessionStorage.removeItem('rmReload')}catch(x){}return}
+    if(n===12&&fail)fail.classList.remove('hide');
+    if(n>=16){clearInterval(rmTimer);try{if(!sessionStorage.getItem('rmReload')){sessionStorage.setItem('rmReload','1');location.reload()}}catch(x){}}
+  },500);
 }
 
 /* ===== מסך העריכה ===== */
@@ -423,7 +437,7 @@ function route(){
  document.body.classList.toggle('pw',pg==='welcome');
  if(pg==='welcome')renderWelcome();
  $('#hdr').classList.toggle('hide',adm);$('#edl').classList.toggle('hide',!EDIT||adm);
- if(h==='#/contact')renderContact();scrollTo(0,0);
+ if(h==='#/contact')renderContact();else parkRM();scrollTo(0,0);
 }
 addEventListener('hashchange',route);
 renderSite();route();
